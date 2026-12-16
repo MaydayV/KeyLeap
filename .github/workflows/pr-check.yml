@@ -1,0 +1,32 @@
+name: PR Check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Scripts/**'
+      - 'Resources/**'
+      - 'Config/**'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - '.github/workflows/pr-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-check:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run KeyLeapCoreBehaviorTests
+        run: swift run KeyLeapCoreBehaviorTests
+      - name: Build KeyLeap (debug)
+        run: swift build --product KeyLeap
+      - name: Verify adhoc app packaging
+        run: Scripts/build-app.sh --adhoc

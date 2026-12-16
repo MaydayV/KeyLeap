@@ -1,0 +1,825 @@
+import Foundation
+
+public enum PersistentDatabaseError: Error, Equatable {
+    case unsupportedSchemaVersion(Int)
+}
+
+public struct PersistentClipboardRecord: Codable, Equatable, Sendable {
+    public var id: UUID
+    public var kindRawValue: String
+    public var preview: String
+    public var text: String?
+    public var urlString: String?
+    public var imagePath: String?
+    public var sourceApplicationName: String?
+    public var sourceApplicationBundleIdentifier: String?
+    public var contentHash: String
+    public var createdAt: Date
+    public var lastUsedAt: Date?
+    /// 旧数据缺少此字段时默认未收藏。
+    public var favoritedAt: Date?
+    public var ocrText: String?
+    public var ocrIndexedAt: Date?
+
+    public init(record: ClipboardRecord) {
+        id = record.id
+        kindRawValue = record.kind.rawValue
+        preview = record.preview
+        text = record.text
+        urlString = record.urlString
+        imagePath = record.imagePath
+        sourceApplicationName = record.sourceApplicationName
+        sourceApplicationBundleIdentifier = record.sourceApplicationBundleIdentifier
+        contentHash = record.contentHash
+        createdAt = record.createdAt
+        lastUsedAt = record.lastUsedAt
+        favoritedAt = record.favoritedAt
+        ocrText = record.ocrText
+        ocrIndexedAt = record.ocrIndexedAt
+    }
+
+    public var domainRecord: ClipboardRecord {
+        ClipboardRecord(
+            id: id,
+            kind: ClipboardKind(rawValue: kindRawValue) ?? .text,
+            preview: preview,
+            text: text,
+            urlString: urlString,
+            imagePath: imagePath,
+            sourceApplicationName: sourceApplicationName,
+            sourceApplicationBundleIdentifier: sourceApplicationBundleIdentifier,
+            contentHash: contentHash,
+            createdAt: createdAt,
+            lastUsedAt: lastUsedAt,
+            favoritedAt: favoritedAt,
+            ocrText: ocrText,
+            ocrIndexedAt: ocrIndexedAt
+        )
+    }
+}
+
+public struct PersistentTodoItem: Codable, Equatable, Sendable {
+    public var id: UUID
+    public var title: String
+    public var detail: String
+    public var isCompleted: Bool
+    public var categoryPath: String
+    public var externalLinkString: String?
+    public var priorityRawValue: String
+    public var dueDate: Date?
+    public var sourceRecordID: UUID?
+    public var createdAt: Date
+
+    public init(todo: TodoItem) {
+        id = todo.id
+        title = todo.title
+        detail = todo.detail
+        isCompleted = todo.isCompleted
+        categoryPath = todo.categoryPath
+        externalLinkString = todo.externalLinkString
+        priorityRawValue = todo.priority.rawValue
+        dueDate = todo.dueDate
+        sourceRecordID = todo.sourceRecordID
+        createdAt = todo.createdAt
+    }
+
+    public var domainTodo: TodoItem {
+        TodoItem(
+            id: id,
+            title: title,
+            detail: detail,
+            isCompleted: isCompleted,
+            categoryPath: categoryPath,
+            externalLinkString: externalLinkString,
+            priority: TodoPriority(rawValue: priorityRawValue) ?? .normal,
+            dueDate: dueDate,
+            sourceRecordID: sourceRecordID,
+            createdAt: createdAt
+        )
+    }
+}
+
+public struct PersistentQRCodeRecord: Codable, Equatable, Sendable {
+    public var id: UUID
+    public var content: String
+    public var imagePath: String
+    public var sourceRecordID: UUID?
+    public var createdAt: Date
+
+    public init(record: QRCodeRecord) {
+        id = record.id
+        content = record.content
+        imagePath = record.imagePath
+        sourceRecordID = record.sourceRecordID
+        createdAt = record.createdAt
+    }
+
+    public var domainRecord: QRCodeRecord {
+        QRCodeRecord(
+            id: id,
+            content: content,
+            imagePath: imagePath,
+            sourceRecordID: sourceRecordID,
+            createdAt: createdAt
+        )
+    }
+}
+
+public struct PersistentSettings: Codable, Equatable, Sendable {
+    public static let currentSchemaVersion = 1
+
+    public var schemaVersion: Int
+    public var historyLimits: ClipboardHistoryLimits
+    /// Legacy fields remain encoded for backward compatibility with older database snapshots.
+    /// settings if a user rolls back.  New builds prefer `historyLimits`.
+    public var retentionDays: Int
+    public var isMonitoringPaused: Bool
+    public var autoHidePanels: Bool
+    public var maxImageBytes: Int
+    public var historyHotKey: HotKey
+    /// 新版统一规则；旧直贴字段仅供回退版本读取。
+    public var quickActions: [QuickActionBinding]
+    public var historyItemHotKeys: [HotKey]
+    public var favoriteHotKey: HotKey
+    public var favoriteItemHotKeys: [HotKey]
+    public var todoHotKey: HotKey
+    public var collageHotKey: HotKey
+    public var screenshotHotKey: HotKey
+    public var ocrScreenshotHotKey: HotKey
+    public var translateScreenshotHotKey: HotKey
+    public var recordScreenshotHotKey: HotKey
+    public var pinHotKey: HotKey
+    public var copyHotKey: HotKey
+    public var screenshotSaveHotKey: HotKey
+    public var screenshotLongCaptureHotKey: HotKey
+    public var screenshotOCRHotKey: HotKey
+    public var screenshotTranslateHotKey: HotKey
+    public var screenshotRecordHotKey: HotKey
+    public var screenshotColorPickerHotKey: HotKey
+    public var previousScreenshotRegionHotKey: HotKey
+    public var nextScreenshotRegionHotKey: HotKey
+    public var recentScreenshotRegions: ScreenshotRegionMemory
+    public var rememberScreenshotScreen: Bool
+    public var pickedColorFormat: PickedColorFormat
+    public var favoriteCollageTemplateIDs: [String]
+    public var collageStyle: CollageStyle
+    public var collageExportScale: CollageExportScale
+    public var lastCollageTemplateID: String
+    public var screenshotStyle: ScreenshotStyle
+    /// 快速截图预设列表；旧版本配置缺失时为空数组。
+    public var screenshotQuickPresets: [ScreenshotQuickPreset]
+    /// 启动时恢复上次未关闭的屏幕贴图；旧版本配置缺失时默认为 true。
+    public var restorePinsOnLaunch: Bool
+    /// 全局切换贴图鼠标穿透快捷键（默认 ⇧⌥⌘P）。
+    public var pinClickThroughToggleHotKey: HotKey
+    /// Default directory for exported images and downloads; empty falls back to system Downloads.
+    public var exportDirectoryPath: String
+    /// Preferred file format when saving or downloading images; missing or unknown falls back to `.png`.
+    public var imageExportFormat: ImageExportFormat
+    /// Default directory for exported Markdown collection folders; empty falls back to system Downloads.
+    public var markdownExportDirectoryPath: String
+    public var screenRecordSettings: ScreenRecordSettings
+    public var theme: AppTheme
+    /// 主题形态（第一层）；旧版本配置缺失时从 `theme` 迁移。
+    public var themeStyle: ThemeStyle
+    /// 每个主题形态对应的配色选择（第二层），键为 `ThemeStyle.rawValue`，值为 `ThemeColorSelection.rawValue`。
+    public var themePalettes: [String: String]
+    /// 界面语言；旧版本配置缺失该字段时回落到跟随系统。
+    public var language: AppLanguage
+    /// 历史面板形态；旧版本配置缺失该字段时回落到标准卡片栏。
+    public var historyPanelStyle: HistoryPanelStyle
+    /// 面板贴靠边缘；旧版本配置缺失时回落到历史在底部、待办在右侧。
+    public var historyPanelPlacement: HistoryPanelPlacement
+    public var todoPanelPlacement: TodoPanelPlacement
+    /// 是否在屏幕边缘常驻显示待办像素贴片；旧版本缺失时默认开启。
+    public var todoEdgeDockEnabled: Bool
+    /// 待办侧边贴片的垂直位置比例；旧版本缺失时默认 0.50。
+    public var todoEdgeDockVerticalRatio: Double
+    /// 每个半透明主题的表面不透明度，键是主题的 rawValue；旧版本没有这个字段。
+    public var themeSurfaceSolidity: [String: Double]
+    /// 每个半透明主题形态的表面不透明度，键是 `ThemeStyle.rawValue`；旧版本缺失时从 `themeSurfaceSolidity` 迁移。
+    public var themeStyleSurfaceSolidity: [String: Double]
+    /// 每个主题形态的通用表面不透明度（0.50–1.0），键是 `ThemeStyle.rawValue`。
+    public var themeStyleSurfaceOpacity: [String: Double]
+    /// macOS 26+ 流光玻璃是否优先使用系统原生液态玻璃材质；旧版本配置缺失时默认开启。
+    public var prefersNativeLiquidGlass: Bool
+    /// 晾衣架横杆软硬度覆盖值（nil = 跟随形态默认）。
+    public var clotheslineRailSoftness: Double?
+    /// 历史面板自定义背景图配置；旧版本缺失时默认关闭。
+    public var panelBackdrop: PanelBackdropSettings
+    /// 操作音效反馈配置；旧版本缺失时默认关闭。
+    public var soundFeedback: SoundFeedbackSettings
+    /// 历史面板自定义标签页配置；旧版本缺失时回落到默认全部显示。
+    public var historyTabs: HistoryTabSettings
+    /// 待办快捷键在历史面板内打开待办标签页；旧版本缺失时默认关闭。
+    public var openTodoInHistoryPanel: Bool
+    /// 上次历史面板停留的标签页；旧版本缺失或未知值时为 nil。
+    public var lastHistoryTab: HistoryFilter?
+    /// 跨端设置引导状态；旧版本配置缺失时由启动对账填充。
+    public var settingsGuidance: SettingsGuidance
+    /// 非持久化标记：记录本次解码的 JSON 是否实际包含 `settingsGuidance` 字段。
+    public var hasPersistedSettingsGuidance: Bool
+    /// 剪贴板图片后台离线 OCR 索引开关；旧版本缺失时默认开启。
+    public var indexClipboardImagesWithOCR: Bool
+    /// 顺序粘贴队列粘贴下一条的全局快捷键；旧版本缺失时默认未分配。
+    public var pasteQueueNextHotKey: HotKey
+    /// 忽略采集的应用 Bundle ID 黑名单；旧版本缺失时回落默认密码管理器列表。
+    public var ignoredBundleIdentifiers: [String]
+    /// 屏幕共享期间是否显示历史/控制中心/粘贴队列等浮窗面板；旧版本缺失时默认显示。
+    public var showDuringScreenSharing: Bool
+    /// 选中记录后的粘贴行为模式；旧版本缺失时默认直接粘贴到当前活动应用。
+    public var pasteBehavior: ClipboardPasteBehavior
+    /// 是否默认以纯文本粘贴；旧版本缺失时默认关闭。
+    public var alwaysPasteAsPlainText: Bool
+    /// 纯文本粘贴修饰键；旧版本缺失时默认 Shift。
+    public var plainTextPasteModifier: PlainTextPasteModifier
+    /// 历史面板 1…9 快速粘贴修饰键；旧版本缺失时默认 Command。
+    public var quickPasteModifier: HistoryQuickPasteModifier
+    /// 是否忽略机密内容（密码管理器 ConcealedType）；旧版本缺失时默认开启。
+    public var ignoreConfidentialContent: Bool
+    /// 是否忽略瞬时/自动生成内容（TransientType）；旧版本缺失时默认开启。
+    public var ignoreTransientContent: Bool
+    /// 截图工具栏可见项及排序；旧版本缺失时回落 `.default`。
+    public var screenshotToolbar: ScreenshotToolbarConfiguration
+    /// AI 识别与翻译设置；旧版本缺失时回落默认配置。
+    public var translationSettings: TranslationSettings
+    /// 菜单栏系统监控开关；旧版本缺失时回落默认配置。
+    public var systemMonitor: SystemMonitorSettings
+    /// Retained for rollback compatibility with builds that predate named themes.
+    public var appearance: AppAppearance
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion
+        case historyLimits
+        case retentionDays
+        case isMonitoringPaused
+        case autoHidePanels
+        case maxImageBytes
+        case historyHotKey
+        case quickActions
+        case historyItemHotKeys
+        case favoriteHotKey
+        case favoriteItemHotKeys
+        case todoHotKey
+        case collageHotKey
+        case screenshotHotKey
+        case ocrScreenshotHotKey
+        case translateScreenshotHotKey
+        case recordScreenshotHotKey
+        case pinHotKey
+        case copyHotKey
+        case screenshotSaveHotKey
+        case screenshotLongCaptureHotKey
+        case screenshotOCRHotKey
+        case screenshotTranslateHotKey
+        case screenshotRecordHotKey
+        case screenshotColorPickerHotKey
+        case previousScreenshotRegionHotKey
+        case nextScreenshotRegionHotKey
+        case recentScreenshotRegions
+        case rememberScreenshotScreen
+        case pickedColorFormat
+        case favoriteCollageTemplateIDs
+        case collageStyle
+        case collageExportScale
+        case lastCollageTemplateID
+        case screenshotStyle
+        case screenshotQuickPresets
+        case restorePinsOnLaunch
+        case pinClickThroughToggleHotKey
+        case exportDirectoryPath
+        case imageExportFormat
+        case markdownExportDirectoryPath
+        case screenRecordSettings
+        case theme
+        case themeStyle
+        case themePalettes
+        case language
+        case historyPanelStyle
+        case historyPanelPlacement
+        case todoPanelPlacement
+        case todoEdgeDockEnabled
+        case todoEdgeDockVerticalRatio
+        case themeSurfaceSolidity
+        case themeStyleSurfaceSolidity
+        case themeStyleSurfaceOpacity
+        case prefersNativeLiquidGlass
+        case clotheslineRailSoftness
+        case panelBackdrop
+        case soundFeedback
+        case historyTabs
+        case openTodoInHistoryPanel
+        case lastHistoryTab
+        case settingsGuidance
+        case indexClipboardImagesWithOCR
+        case pasteQueueNextHotKey
+        case ignoredBundleIdentifiers
+        case showDuringScreenSharing
+        case pasteBehavior
+        case alwaysPasteAsPlainText
+        case plainTextPasteModifier
+        case quickPasteModifier
+        case ignoreConfidentialContent
+        case ignoreTransientContent
+        case screenshotToolbar
+        case translationSettings
+        case systemMonitor
+        case appearance
+    }
+
+    public init(settings: AppSettings = AppSettings()) {
+        schemaVersion = Self.currentSchemaVersion
+        historyLimits = settings.historyLimits
+        retentionDays = settings.retentionDays
+        isMonitoringPaused = settings.isMonitoringPaused
+        autoHidePanels = settings.autoHidePanels
+        maxImageBytes = settings.maxImageBytes
+        historyHotKey = settings.historyHotKey
+        quickActions = settings.quickActions
+        historyItemHotKeys = (1...5).map {
+            QuickActionBinding.pasteHotKey(source: .all, position: $0, in: settings.quickActions)
+        }
+        favoriteHotKey = settings.favoriteHotKey
+        favoriteItemHotKeys = (1...5).map {
+            QuickActionBinding.pasteHotKey(source: .favorites, position: $0, in: settings.quickActions)
+        }
+        todoHotKey = settings.todoHotKey
+        collageHotKey = settings.collageHotKey
+        screenshotHotKey = settings.screenshotHotKey
+        ocrScreenshotHotKey = settings.ocrScreenshotHotKey
+        translateScreenshotHotKey = settings.translateScreenshotHotKey
+        recordScreenshotHotKey = settings.recordScreenshotHotKey
+        pinHotKey = settings.pinHotKey
+        copyHotKey = settings.copyHotKey
+        screenshotSaveHotKey = settings.screenshotSaveHotKey
+        screenshotLongCaptureHotKey = settings.screenshotLongCaptureHotKey
+        screenshotOCRHotKey = settings.screenshotOCRHotKey
+        screenshotTranslateHotKey = settings.screenshotTranslateHotKey
+        screenshotRecordHotKey = settings.screenshotRecordHotKey
+        screenshotColorPickerHotKey = settings.screenshotColorPickerHotKey
+        previousScreenshotRegionHotKey = settings.previousScreenshotRegionHotKey
+        nextScreenshotRegionHotKey = settings.nextScreenshotRegionHotKey
+        recentScreenshotRegions = settings.recentScreenshotRegions
+        rememberScreenshotScreen = settings.rememberScreenshotScreen
+        pickedColorFormat = settings.pickedColorFormat
+        favoriteCollageTemplateIDs = settings.favoriteCollageTemplateIDs
+        collageStyle = settings.collageStyle
+        collageExportScale = settings.collageExportScale
+        lastCollageTemplateID = settings.lastCollageTemplateID
+        screenshotStyle = settings.screenshotStyle
+        screenshotQuickPresets = settings.screenshotQuickPresets
+        restorePinsOnLaunch = settings.restorePinsOnLaunch
+        pinClickThroughToggleHotKey = settings.pinClickThroughToggleHotKey
+        exportDirectoryPath = settings.exportDirectoryPath
+        imageExportFormat = settings.imageExportFormat
+        markdownExportDirectoryPath = settings.markdownExportDirectoryPath
+        screenRecordSettings = settings.screenRecordSettings
+        theme = settings.theme
+        themeStyle = settings.themeStyle
+        var encodedPalettes: [String: String] = [:]
+        for (style, selection) in settings.themePalettes {
+            encodedPalettes[style.rawValue] = style.normalizedSelection(selection).rawValue
+        }
+        encodedPalettes[settings.themeStyle.rawValue] = settings.themeColorSelection.rawValue
+        themePalettes = encodedPalettes
+        language = settings.language
+        historyPanelStyle = settings.historyPanelStyle
+        historyPanelPlacement = settings.historyPanelPlacement
+        todoPanelPlacement = settings.todoPanelPlacement
+        todoEdgeDockEnabled = settings.todoEdgeDockEnabled
+        todoEdgeDockVerticalRatio = TodoEdgeDockGeometry.clampedVerticalRatio(settings.todoEdgeDockVerticalRatio)
+        themeSurfaceSolidity = Dictionary(
+            uniqueKeysWithValues: settings.themeSurfaceSolidity.map { ($0.key.rawValue, ThemeSurfaceOpacity.clamped($0.value)) }
+        )
+        themeStyleSurfaceSolidity = Dictionary(
+            uniqueKeysWithValues: settings.themeStyleSurfaceSolidity.map { ($0.key.rawValue, ThemeSurfaceOpacity.clamped($0.value)) }
+        )
+        themeStyleSurfaceOpacity = Dictionary(
+            uniqueKeysWithValues: settings.themeStyleSurfaceOpacity.map {
+                (
+                    $0.key.rawValue,
+                    ThemeSurfaceOpacity.clampedOpacity(
+                        $0.value,
+                        for: $0.key,
+                        allowsNativeLiquidGlass: $0.key == .glass
+                    )
+                )
+            }
+        )
+        prefersNativeLiquidGlass = settings.prefersNativeLiquidGlass
+        clotheslineRailSoftness = settings.clotheslineRailSoftness.map { ClotheslineRailSoftness.clamped($0) }
+        panelBackdrop = settings.panelBackdrop.clamped()
+        soundFeedback = settings.soundFeedback.clamped()
+        let normalizedHistoryTabs = settings.historyTabs.normalized()
+        historyTabs = normalizedHistoryTabs
+        openTodoInHistoryPanel = normalizedHistoryTabs.containsTodos ? settings.openTodoInHistoryPanel : false
+        lastHistoryTab = settings.lastHistoryTab
+        settingsGuidance = settings.settingsGuidance
+        hasPersistedSettingsGuidance = true
+        indexClipboardImagesWithOCR = settings.indexClipboardImagesWithOCR
+        pasteQueueNextHotKey = settings.pasteQueueNextHotKey
+        ignoredBundleIdentifiers = AppSettings.normalizedIgnoredBundleIdentifiers(settings.ignoredBundleIdentifiers)
+        showDuringScreenSharing = settings.showDuringScreenSharing
+        pasteBehavior = settings.pasteBehavior
+        alwaysPasteAsPlainText = settings.alwaysPasteAsPlainText
+        plainTextPasteModifier = settings.plainTextPasteModifier
+        quickPasteModifier = settings.quickPasteModifier
+        ignoreConfidentialContent = settings.ignoreConfidentialContent
+        ignoreTransientContent = settings.ignoreTransientContent
+        screenshotToolbar = settings.screenshotToolbar.normalized()
+        translationSettings = settings.translationSettings
+        systemMonitor = settings.systemMonitor
+        appearance = settings.theme.appearance
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        guard schemaVersion <= Self.currentSchemaVersion else {
+            throw PersistentDatabaseError.unsupportedSchemaVersion(schemaVersion)
+        }
+        let legacyRetentionDays = try container.decodeIfPresent(Int.self, forKey: .retentionDays) ?? 30
+        isMonitoringPaused = try container.decodeIfPresent(Bool.self, forKey: .isMonitoringPaused) ?? false
+        autoHidePanels = try container.decodeIfPresent(Bool.self, forKey: .autoHidePanels) ?? true
+        let legacyMaxImageBytes = try container.decodeIfPresent(Int.self, forKey: .maxImageBytes) ?? 10 * 1024 * 1024
+        let legacyLimits = ClipboardHistoryLimits.legacy(
+            retentionDays: legacyRetentionDays,
+            maxImageBytes: legacyMaxImageBytes
+        )
+        let decodedLimits = (try? container.decodeIfPresent(ClipboardHistoryLimits.self, forKey: .historyLimits)) ?? legacyLimits
+        historyLimits = (try? decodedLimits.validated()) ?? ClipboardHistoryLimits.legacy(
+            retentionDays: legacyRetentionDays,
+            maxImageBytes: legacyMaxImageBytes
+        )
+        retentionDays = historyLimits.retentionDays
+        maxImageBytes = Int(min(historyLimits.maximumImageBytes, Int64(Int.max)))
+        historyHotKey = try container.decodeIfPresent(HotKey.self, forKey: .historyHotKey) ?? .historyDefault
+        historyItemHotKeys = HotKey.normalizedHistoryItemHotKeys(
+            try container.decodeIfPresent([HotKey].self, forKey: .historyItemHotKeys)
+                ?? HotKey.historyItemDefaults
+        )
+        favoriteHotKey = try container.decodeIfPresent(HotKey.self, forKey: .favoriteHotKey) ?? .favoriteDefault
+        favoriteItemHotKeys = HotKey.normalizedFavoriteItemHotKeys(
+            try container.decodeIfPresent([HotKey].self, forKey: .favoriteItemHotKeys) ?? HotKey.favoriteItemDefaults
+        )
+        quickActions = try container.decodeIfPresent([QuickActionBinding].self, forKey: .quickActions)
+            ?? QuickActionBinding.migrating(history: historyItemHotKeys, favorites: favoriteItemHotKeys)
+        guard Set(quickActions.map(\.id)).count == quickActions.count else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .quickActions, in: container, debugDescription: L("快速操作 ID 重复", "Duplicate quick action ID")
+            )
+        }
+        todoHotKey = try container.decodeIfPresent(HotKey.self, forKey: .todoHotKey) ?? .todoDefault
+        collageHotKey = try container.decodeIfPresent(HotKey.self, forKey: .collageHotKey) ?? .collageDefault
+        screenshotHotKey = try container.decodeIfPresent(HotKey.self, forKey: .screenshotHotKey) ?? .screenshotDefault
+        ocrScreenshotHotKey = try container.decodeIfPresent(HotKey.self, forKey: .ocrScreenshotHotKey)
+            ?? .ocrScreenshotDefault
+        translateScreenshotHotKey = try container.decodeIfPresent(HotKey.self, forKey: .translateScreenshotHotKey)
+            ?? .translateScreenshotDefault
+        recordScreenshotHotKey = try container.decodeIfPresent(HotKey.self, forKey: .recordScreenshotHotKey)
+            ?? .recordScreenshotDefault
+        pinHotKey = try container.decodeIfPresent(HotKey.self, forKey: .pinHotKey) ?? .pinDefault
+        copyHotKey = try container.decodeIfPresent(HotKey.self, forKey: .copyHotKey) ?? .copyDefault
+        screenshotSaveHotKey = try container.decodeIfPresent(HotKey.self, forKey: .screenshotSaveHotKey)
+            ?? .screenshotSaveDefault
+        screenshotLongCaptureHotKey = try container.decodeIfPresent(HotKey.self, forKey: .screenshotLongCaptureHotKey)
+            ?? .screenshotLongCaptureDefault
+        screenshotOCRHotKey = try container.decodeIfPresent(HotKey.self, forKey: .screenshotOCRHotKey)
+            ?? .screenshotOCRDefault
+        screenshotTranslateHotKey = try container.decodeIfPresent(HotKey.self, forKey: .screenshotTranslateHotKey)
+            ?? .screenshotTranslateDefault
+        screenshotRecordHotKey = try container.decodeIfPresent(HotKey.self, forKey: .screenshotRecordHotKey)
+            ?? .screenshotRecordDefault
+        screenshotColorPickerHotKey = try container.decodeIfPresent(HotKey.self, forKey: .screenshotColorPickerHotKey)
+            ?? .screenshotColorPickerDefault
+        previousScreenshotRegionHotKey = try container.decodeIfPresent(HotKey.self, forKey: .previousScreenshotRegionHotKey)
+            ?? .previousScreenshotRegionDefault
+        nextScreenshotRegionHotKey = try container.decodeIfPresent(HotKey.self, forKey: .nextScreenshotRegionHotKey)
+            ?? .nextScreenshotRegionDefault
+        recentScreenshotRegions = try container.decodeIfPresent(ScreenshotRegionMemory.self, forKey: .recentScreenshotRegions)
+            ?? .empty
+        rememberScreenshotScreen = try container.decodeIfPresent(Bool.self, forKey: .rememberScreenshotScreen) ?? false
+        pickedColorFormat = try container.decodeIfPresent(PickedColorFormat.self, forKey: .pickedColorFormat) ?? .hex
+        favoriteCollageTemplateIDs = try container.decodeIfPresent([String].self, forKey: .favoriteCollageTemplateIDs) ?? []
+        collageStyle = try container.decodeIfPresent(CollageStyle.self, forKey: .collageStyle) ?? .default
+        collageExportScale = try container.decodeIfPresent(CollageExportScale.self, forKey: .collageExportScale) ?? .x2
+        lastCollageTemplateID = try container.decodeIfPresent(String.self, forKey: .lastCollageTemplateID)
+            ?? CollageTemplateCatalog.default.id
+        screenshotStyle = try container.decodeIfPresent(ScreenshotStyle.self, forKey: .screenshotStyle) ?? .default
+        let decodedPresets = (try? container.decodeIfPresent([ScreenshotQuickPreset].self, forKey: .screenshotQuickPresets)) ?? []
+        var seenPresetIDs: Set<UUID> = []
+        screenshotQuickPresets = decodedPresets.filter { seenPresetIDs.insert($0.id).inserted }
+        restorePinsOnLaunch = try container.decodeIfPresent(Bool.self, forKey: .restorePinsOnLaunch) ?? true
+        pinClickThroughToggleHotKey = try container.decodeIfPresent(HotKey.self, forKey: .pinClickThroughToggleHotKey)
+            ?? .pinClickThroughToggleDefault
+        exportDirectoryPath = try container.decodeIfPresent(String.self, forKey: .exportDirectoryPath) ?? ""
+        imageExportFormat = (try? container.decodeIfPresent(ImageExportFormat.self, forKey: .imageExportFormat)) ?? .png
+        markdownExportDirectoryPath = try container.decodeIfPresent(String.self, forKey: .markdownExportDirectoryPath) ?? ""
+        screenRecordSettings = try container.decodeIfPresent(ScreenRecordSettings.self, forKey: .screenRecordSettings) ?? .default
+        let legacyAppearance = try container.decodeIfPresent(AppAppearance.self, forKey: .appearance) ?? .dark
+        let decodedLegacyTheme = try? container.decodeIfPresent(AppTheme.self, forKey: .theme)
+        let rawThemeStyle = try? container.decodeIfPresent(String.self, forKey: .themeStyle)
+        if let decodedStyle = rawThemeStyle.flatMap(ThemeStyle.init(rawValueOrAlias:)) {
+            themeStyle = decodedStyle
+            let decodedPalettes = (try? container.decodeIfPresent([String: String].self, forKey: .themePalettes)) ?? [:]
+            var normalizedPalettes: [String: String] = [:]
+            for (rawKey, rawValue) in decodedPalettes {
+                guard let style = ThemeStyle(rawValueOrAlias: rawKey),
+                      let selection = ThemeColorSelection(rawValue: rawValue)
+                else { continue }
+                normalizedPalettes[style.rawValue] = style.normalizedSelection(selection).rawValue
+            }
+            if normalizedPalettes[decodedStyle.rawValue] == nil {
+                normalizedPalettes[decodedStyle.rawValue] = decodedStyle.defaultSelection.rawValue
+            }
+            themePalettes = normalizedPalettes
+            let activeSelection = ThemeColorSelection(rawValue: normalizedPalettes[decodedStyle.rawValue] ?? "")
+            let resolvedPalette = decodedStyle.resolvedPalette(for: activeSelection, systemAppearance: .dark)
+            theme = AppTheme.legacyApproximation(style: decodedStyle, palette: resolvedPalette)
+            appearance = resolvedPalette.appearance
+        } else {
+            let migratedTheme = decodedLegacyTheme ?? AppTheme(legacyAppearance: legacyAppearance)
+            let components = migratedTheme.themeComponents
+            theme = migratedTheme
+            themeStyle = components.style
+            themePalettes = [components.style.rawValue: components.selection.rawValue]
+            appearance = migratedTheme.appearance
+        }
+        language = (try? container.decodeIfPresent(AppLanguage.self, forKey: .language))
+            ?? .system
+        historyPanelStyle = (try? container.decodeIfPresent(HistoryPanelStyle.self, forKey: .historyPanelStyle))
+            ?? .cards
+        historyPanelPlacement = (try? container.decodeIfPresent(HistoryPanelPlacement.self, forKey: .historyPanelPlacement))
+            ?? .bottom
+        todoPanelPlacement = (try? container.decodeIfPresent(TodoPanelPlacement.self, forKey: .todoPanelPlacement))
+            ?? .right
+        todoEdgeDockEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .todoEdgeDockEnabled))
+            ?? true
+        let decodedEdgeRatio = (try? container.decodeIfPresent(Double.self, forKey: .todoEdgeDockVerticalRatio))
+            ?? 0.50
+        todoEdgeDockVerticalRatio = TodoEdgeDockGeometry.clampedVerticalRatio(decodedEdgeRatio)
+        themeSurfaceSolidity = (try? container.decodeIfPresent([String: Double].self, forKey: .themeSurfaceSolidity)) ?? [:]
+        if let decodedStyleSolidity = try? container.decodeIfPresent([String: Double].self, forKey: .themeStyleSurfaceSolidity) {
+            var migrated: [String: Double] = [:]
+            for (rawKey, value) in decodedStyleSolidity {
+                guard let style = ThemeStyle(rawValueOrAlias: rawKey) else { continue }
+                migrated[style.rawValue] = ThemeSurfaceOpacity.clamped(value)
+            }
+            themeStyleSurfaceSolidity = migrated
+        } else {
+            var migrated: [String: Double] = [:]
+            for (rawKey, value) in themeSurfaceSolidity {
+                guard let legacyTheme = AppTheme(rawValue: rawKey) else { continue }
+                migrated[legacyTheme.themeComponents.style.rawValue] = ThemeSurfaceOpacity.clamped(value)
+            }
+            themeStyleSurfaceSolidity = migrated
+        }
+        if let decodedStyleOpacity = try? container.decodeIfPresent([String: Double].self, forKey: .themeStyleSurfaceOpacity) {
+            var normalized: [String: Double] = [:]
+            for (rawKey, value) in decodedStyleOpacity {
+                guard let style = ThemeStyle(rawValueOrAlias: rawKey) else { continue }
+                normalized[style.rawValue] = ThemeSurfaceOpacity.clampedOpacity(
+                    value,
+                    for: style,
+                    allowsNativeLiquidGlass: style == .glass
+                )
+            }
+            themeStyleSurfaceOpacity = normalized
+        } else {
+            var migratedOpacity: [String: Double] = [:]
+            if let legacyGlassSolidity = themeStyleSurfaceSolidity[ThemeStyle.glass.rawValue],
+               legacyGlassSolidity > 0.001
+            {
+                migratedOpacity[ThemeStyle.glass.rawValue] = ThemeSurfaceOpacity.opacityFromLegacySolidity(
+                    legacyGlassSolidity,
+                    for: .glass
+                )
+            }
+            themeStyleSurfaceOpacity = migratedOpacity
+        }
+        prefersNativeLiquidGlass = (try? container.decodeIfPresent(Bool.self, forKey: .prefersNativeLiquidGlass)) ?? true
+        clotheslineRailSoftness = (try? container.decodeIfPresent(Double.self, forKey: .clotheslineRailSoftness))
+            .map { ClotheslineRailSoftness.clamped($0) }
+        panelBackdrop = (try? container.decodeIfPresent(PanelBackdropSettings.self, forKey: .panelBackdrop))?.clamped() ?? .default
+        soundFeedback = (try? container.decodeIfPresent(SoundFeedbackSettings.self, forKey: .soundFeedback))?.clamped() ?? .default
+        historyTabs = (try? container.decodeIfPresent(HistoryTabSettings.self, forKey: .historyTabs))?.normalized() ?? .default
+        let decodedOpenTodoInHistoryPanel = (try? container.decodeIfPresent(Bool.self, forKey: .openTodoInHistoryPanel)) ?? false
+        openTodoInHistoryPanel = historyTabs.containsTodos ? decodedOpenTodoInHistoryPanel : false
+        let rawLastHistoryTab = try? container.decodeIfPresent(String.self, forKey: .lastHistoryTab)
+        lastHistoryTab = rawLastHistoryTab.flatMap(HistoryFilter.init(rawValue:))
+        if let decodedGuidance = try? container.decodeIfPresent(SettingsGuidance.self, forKey: .settingsGuidance) {
+            settingsGuidance = decodedGuidance
+            hasPersistedSettingsGuidance = true
+        } else {
+            settingsGuidance = SettingsGuidance()
+            hasPersistedSettingsGuidance = false
+        }
+        indexClipboardImagesWithOCR = (try? container.decodeIfPresent(Bool.self, forKey: .indexClipboardImagesWithOCR)) ?? false
+        pasteQueueNextHotKey = (try? container.decodeIfPresent(HotKey.self, forKey: .pasteQueueNextHotKey)) ?? .unset
+        let decodedIgnoredBundleIDs = try container.decodeIfPresent([String].self, forKey: .ignoredBundleIdentifiers)
+            ?? AppSettings.defaultIgnoredBundleIdentifiers
+        ignoredBundleIdentifiers = AppSettings.normalizedIgnoredBundleIdentifiers(decodedIgnoredBundleIDs)
+        showDuringScreenSharing = (try? container.decodeIfPresent(Bool.self, forKey: .showDuringScreenSharing)) ?? true
+        pasteBehavior = (try? container.decodeIfPresent(ClipboardPasteBehavior.self, forKey: .pasteBehavior)) ?? .pasteToActiveApp
+        alwaysPasteAsPlainText = (try? container.decodeIfPresent(Bool.self, forKey: .alwaysPasteAsPlainText)) ?? false
+        plainTextPasteModifier = (try? container.decodeIfPresent(PlainTextPasteModifier.self, forKey: .plainTextPasteModifier)) ?? .shift
+        quickPasteModifier = (try? container.decodeIfPresent(HistoryQuickPasteModifier.self, forKey: .quickPasteModifier)) ?? .command
+        ignoreConfidentialContent = (try? container.decodeIfPresent(Bool.self, forKey: .ignoreConfidentialContent)) ?? true
+        ignoreTransientContent = (try? container.decodeIfPresent(Bool.self, forKey: .ignoreTransientContent)) ?? true
+        screenshotToolbar = (try? container.decodeIfPresent(ScreenshotToolbarConfiguration.self, forKey: .screenshotToolbar))?.normalized() ?? .default
+        translationSettings = (try? container.decodeIfPresent(TranslationSettings.self, forKey: .translationSettings)) ?? .default
+        systemMonitor = (try? container.decodeIfPresent(SystemMonitorSettings.self, forKey: .systemMonitor)) ?? .default
+        appearance = theme.appearance
+    }
+
+    public var domainSettings: AppSettings {
+        var decodedPalettes: [ThemeStyle: ThemeColorSelection] = [:]
+        for (rawKey, rawValue) in themePalettes {
+            guard let style = ThemeStyle(rawValueOrAlias: rawKey),
+                  let selection = ThemeColorSelection(rawValue: rawValue)
+            else { continue }
+            decodedPalettes[style] = style.normalizedSelection(selection)
+        }
+        var decodedStyleSolidity: [ThemeStyle: Double] = [:]
+        for (rawKey, value) in themeStyleSurfaceSolidity {
+            guard let style = ThemeStyle(rawValueOrAlias: rawKey) else { continue }
+            decodedStyleSolidity[style] = ThemeSurfaceOpacity.clamped(value)
+        }
+        if decodedStyleSolidity.isEmpty && !themeSurfaceSolidity.isEmpty {
+            for (rawKey, value) in themeSurfaceSolidity {
+                guard let legacyTheme = AppTheme(rawValue: rawKey) else { continue }
+                decodedStyleSolidity[legacyTheme.themeComponents.style] = ThemeSurfaceOpacity.clamped(value)
+            }
+        }
+        var decodedStyleOpacity: [ThemeStyle: Double] = [:]
+        for (rawKey, value) in themeStyleSurfaceOpacity {
+            guard let style = ThemeStyle(rawValueOrAlias: rawKey) else { continue }
+            decodedStyleOpacity[style] = ThemeSurfaceOpacity.clampedOpacity(
+                value,
+                for: style,
+                allowsNativeLiquidGlass: style == .glass
+            )
+        }
+        return AppSettings(
+            retentionDays: historyLimits.retentionDays,
+            isMonitoringPaused: isMonitoringPaused,
+            autoHidePanels: autoHidePanels,
+            maxImageBytes: Int(min(historyLimits.maximumImageBytes, Int64(Int.max))),
+            historyLimits: historyLimits,
+            historyHotKey: historyHotKey,
+            quickActions: quickActions,
+            favoriteHotKey: favoriteHotKey,
+            todoHotKey: todoHotKey,
+            collageHotKey: collageHotKey,
+            screenshotHotKey: screenshotHotKey,
+            ocrScreenshotHotKey: ocrScreenshotHotKey,
+            translateScreenshotHotKey: translateScreenshotHotKey,
+            recordScreenshotHotKey: recordScreenshotHotKey,
+            pinHotKey: pinHotKey,
+            copyHotKey: copyHotKey,
+            screenshotSaveHotKey: screenshotSaveHotKey,
+            screenshotLongCaptureHotKey: screenshotLongCaptureHotKey,
+            screenshotOCRHotKey: screenshotOCRHotKey,
+            screenshotTranslateHotKey: screenshotTranslateHotKey,
+            screenshotRecordHotKey: screenshotRecordHotKey,
+            screenshotColorPickerHotKey: screenshotColorPickerHotKey,
+            previousScreenshotRegionHotKey: previousScreenshotRegionHotKey,
+            nextScreenshotRegionHotKey: nextScreenshotRegionHotKey,
+            recentScreenshotRegions: recentScreenshotRegions,
+            rememberScreenshotScreen: rememberScreenshotScreen,
+            pickedColorFormat: pickedColorFormat,
+            favoriteCollageTemplateIDs: favoriteCollageTemplateIDs,
+            collageStyle: collageStyle,
+            collageExportScale: collageExportScale,
+            lastCollageTemplateID: lastCollageTemplateID,
+            screenshotStyle: screenshotStyle,
+            screenshotQuickPresets: screenshotQuickPresets,
+            restorePinsOnLaunch: restorePinsOnLaunch,
+            pinClickThroughToggleHotKey: pinClickThroughToggleHotKey,
+            exportDirectoryPath: exportDirectoryPath,
+            imageExportFormat: imageExportFormat,
+            markdownExportDirectoryPath: markdownExportDirectoryPath,
+            screenRecordSettings: screenRecordSettings,
+            theme: theme,
+            themeStyle: themeStyle,
+            themeColorSelection: decodedPalettes[themeStyle],
+            themePalettes: decodedPalettes,
+            themeStyleSurfaceSolidity: decodedStyleSolidity,
+            themeStyleSurfaceOpacity: decodedStyleOpacity,
+            prefersNativeLiquidGlass: prefersNativeLiquidGlass,
+            clotheslineRailSoftness: clotheslineRailSoftness,
+            language: language,
+            historyPanelStyle: historyPanelStyle,
+            historyPanelPlacement: historyPanelPlacement,
+            todoPanelPlacement: todoPanelPlacement,
+            todoEdgeDockEnabled: todoEdgeDockEnabled,
+            todoEdgeDockVerticalRatio: todoEdgeDockVerticalRatio,
+            panelBackdrop: panelBackdrop,
+            soundFeedback: soundFeedback.clamped(),
+            historyTabs: historyTabs,
+            openTodoInHistoryPanel: openTodoInHistoryPanel,
+            lastHistoryTab: lastHistoryTab,
+            settingsGuidance: settingsGuidance,
+            indexClipboardImagesWithOCR: indexClipboardImagesWithOCR,
+            pasteQueueNextHotKey: pasteQueueNextHotKey,
+            ignoredBundleIdentifiers: ignoredBundleIdentifiers,
+            showDuringScreenSharing: showDuringScreenSharing,
+            pasteBehavior: pasteBehavior,
+            alwaysPasteAsPlainText: alwaysPasteAsPlainText,
+            plainTextPasteModifier: plainTextPasteModifier,
+            quickPasteModifier: quickPasteModifier,
+            ignoreConfidentialContent: ignoreConfidentialContent,
+            ignoreTransientContent: ignoreTransientContent,
+            screenshotToolbar: screenshotToolbar,
+            translationSettings: translationSettings,
+            systemMonitor: systemMonitor
+        )
+    }
+}
+
+public struct PersistentDatabase: Codable, Equatable, Sendable {
+    public static let currentSchemaVersion = 2
+
+    public var schemaVersion: Int
+    public var records: [PersistentClipboardRecord]
+    public var todos: [PersistentTodoItem]
+    public var qrCodes: [PersistentQRCodeRecord]
+    public var settings: PersistentSettings
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion
+        case records
+        case todos
+        case qrCodes
+        case settings
+    }
+
+    public init(
+        schemaVersion: Int = PersistentDatabase.currentSchemaVersion,
+        records: [PersistentClipboardRecord] = [],
+        todos: [PersistentTodoItem] = [],
+        qrCodes: [PersistentQRCodeRecord] = [],
+        settings: PersistentSettings = PersistentSettings()
+    ) {
+        self.schemaVersion = schemaVersion
+        self.records = records
+        self.todos = todos
+        self.qrCodes = qrCodes
+        self.settings = settings
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        guard schemaVersion <= Self.currentSchemaVersion else {
+            throw PersistentDatabaseError.unsupportedSchemaVersion(schemaVersion)
+        }
+        records = try container.decodeIfPresent([PersistentClipboardRecord].self, forKey: .records) ?? []
+        todos = try container.decodeIfPresent([PersistentTodoItem].self, forKey: .todos) ?? []
+        qrCodes = try container.decodeIfPresent([PersistentQRCodeRecord].self, forKey: .qrCodes) ?? []
+        settings = try container.decodeIfPresent(PersistentSettings.self, forKey: .settings) ?? PersistentSettings()
+    }
+}
+
+/// 图片保存/下载导出格式（仅影响保存到文件，不改变剪贴板写入或历史内部存储）。
+public enum ImageExportFormat: String, Codable, Sendable, CaseIterable, Equatable, Identifiable {
+    case png
+    case jpeg
+    case heic
+
+    public var id: String { rawValue }
+
+    public var pathExtension: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .png: return "PNG"
+        case .jpeg: return "JPEG"
+        case .heic: return "HEIC"
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = (try? container.decode(String.self))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        switch raw {
+        case "png": self = .png
+        case "jpeg", "jpg": self = .jpeg
+        case "heic": self = .heic
+        default: self = .png
+        }
+    }
+
+    public func matches(fileExtension: String) -> Bool {
+        let normalized = fileExtension
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        switch self {
+        case .png: return normalized == "png"
+        case .jpeg: return normalized == "jpeg" || normalized == "jpg"
+        case .heic: return normalized == "heic"
+        }
+    }
+}

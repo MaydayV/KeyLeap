@@ -1,0 +1,44 @@
+{
+  "configurations": [
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:KeyLeap}",
+      "name": "Debug KeyLeap",
+      "target": "KeyLeap",
+      "configuration": "debug",
+      "preLaunchTask": "swift: Build Debug KeyLeap"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:KeyLeap}",
+      "name": "Release KeyLeap",
+      "target": "KeyLeap",
+      "configuration": "release",
+      "preLaunchTask": "swift: Build Release KeyLeap"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:KeyLeap}",
+      "name": "Debug KeyLeapCoreBehaviorTests",
+      "target": "KeyLeapCoreBehaviorTests",
+      "configuration": "debug",
+      "preLaunchTask": "swift: Build Debug KeyLeapCoreBehaviorTests"
+    },
+    {
+      "type": "swift",
+      "request": "launch",
+      "args": [],
+      "cwd": "${workspaceFolder:KeyLeap}",
+      "name": "Release KeyLeapCoreBehaviorTests",
+      "target": "KeyLeapCoreBehaviorTests",
+      "configuration": "release",
+      "preLaunchTask": "swift: Build Release KeyLeapCoreBehaviorTests"
+    }
+  ]
+}

@@ -1,0 +1,227 @@
+import AppKit
+import KeyLeapCore
+import QuickLookThumbnailing
+import SwiftUI
+import UniformTypeIdentifiers
+
+extension ClipboardRecord {
+    /// Absolute paths of a `.file` record (stored one per line in `text`).
+    var filePaths: [String] {
+        guard kind == .file, let text else { return [] }
+        return text.split(separator: "\n").map(String.init)
+    }
+
+    var panelFileSummaryText: String {
+        L("\(filePaths.count) 个项目", filePaths.count == 1 ? "1 item" : "\(filePaths.count) items")
+    }
+}
+
+/// Facts about one stored path, read when its card appears (never at copy time).
+struct FileItemInfo: Sendable {
+    var exists: Bool
+    var isDirectory: Bool
+    var byteCount: Int64?
+    var typeDescription: String?
+}
+
+/// What a file card shows in its header; computed off the main thread when the card appears.
+struct FileRecordSummary: Sendable {
+    /// Specific kind of the item(s), e.g. "PDF 文档" or "文件夹".
+    var typeTitle: String
+    /// Size of the file, or the combined size of several files; nil for folders or unknown.
+    var sizeText: String?
+    var isMissing: Bool
+    var firstExists: Bool
+}
+
+enum FileRecordSupport {
+    private final class CachedSummaryBox: NSObject {
+        let summary: FileRecordSummary
+        let timestamp: TimeInterval
+
+        init(summary: FileRecordSummary, timestamp: TimeInterval) {
+            self.summary = summary
+            self.timestamp = timestamp
+        }
+    }
+
+    nonisolated(unsafe) private static let summaryCache: NSCache<NSString, CachedSummaryBox> = {
+        let cache = NSCache<NSString, CachedSummaryBox>()
+        cache.countLimit = 128
+        return cache
+    }()
+
+    /// Reads metadata only; call off the main thread (network volumes can be slow).
+    nonisolated static func info(at path: String) -> FileItemInfo {
+        let url = URL(fileURLWithPath: path)
+        guard let values = try? url.resourceValues(forKeys: [
+            .isDirectoryKey, .fileSizeKey, .contentTypeKey
+        ]) else {
+            return FileItemInfo(exists: false, isDirectory: false)
+        }
+        return FileItemInfo(
+            exists: true,
+            isDirectory: values.isDirectory ?? false,
+            byteCount: values.fileSize.map(Int64.init),
+            typeDescription: values.contentType?.localizedDescription
+        )
+    }
+
+    /// Header facts for a file record: reads at most the first 50 paths.
+    nonisolated static func summary(for paths: [String]) -> FileRecordSummary {
+        let slice = Array(paths.prefix(50))
+        let cacheKey = slice.joined(separator: "\n") as NSString
+        let now = ProcessInfo.processInfo.systemUptime
+        if let cached = summaryCache.object(forKey: cacheKey),
+           now - cached.timestamp < 15 {
+            return cached.summary
+        }
+
+        let infos = slice.map { (path: $0, info: info(at: $0)) }
+        let existing = infos.filter { $0.info.exists }
+        let result: FileRecordSummary
+        if existing.isEmpty {
+            result = FileRecordSummary(typeTitle: L("文件已不存在", "File Missing"), sizeText: nil, isMissing: true, firstExists: false)
+        } else {
+            func label(_ entry: (path: String, info: FileItemInfo)) -> String {
+                if entry.info.isDirectory { return L("文件夹", "Folder") }
+                // Short, language-neutral labels ("GIF", "MP4", "PDF"); extensionless files fall back
+                // to the system description.
+                let ext = (entry.path as NSString).pathExtension.uppercased()
+                if !ext.isEmpty { return ext }
+                return entry.info.typeDescription ?? L("文件", "File")
+            }
+            let labels = Set(existing.map(label))
+            let title = labels.count == 1 ? (labels.first ?? L("文件", "File")) : L("多个项目", "Multiple Items")
+            let totalBytes = existing.reduce(Int64(0)) { $0 + ($1.info.isDirectory ? 0 : ($1.info.byteCount ?? 0)) }
+            result = FileRecordSummary(
+                typeTitle: title,
+                sizeText: totalBytes > 0 ? ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file) : nil,
+                isMissing: existing.count < infos.count,
+                firstExists: infos.first?.info.exists ?? false
+            )
+        }
+        summaryCache.setObject(CachedSummaryBox(summary: result, timestamp: now), forKey: cacheKey)
+        return result
+    }
+
+    /// Pasteboard-ready URLs for the paths that still exist.
+    static func existingURLs(for record: ClipboardRecord) -> [URL] {
+        record.filePaths
+            .filter { FileManager.default.fileExists(atPath: $0) }
+            .map { URL(fileURLWithPath: $0) }
+    }
+
+    @MainActor
+    private static let thumbnails: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 48
+        cache.totalCostLimit = 10 * 1024 * 1024
+        return cache
+    }()
+
+    @MainActor
+    static func clearThumbnails() {
+        thumbnails.removeAllObjects()
+    }
+
+    @MainActor
+    static func cachedThumbnail(for path: String, side: CGFloat) -> NSImage? {
+        thumbnails.object(forKey: "\(path)#\(Int(side))" as NSString)
+    }
+
+    /// Quick Look thumbnail (images, PDF, GIF first frame, video…) falling back to the file icon.
+    @MainActor
+    static func thumbnail(for path: String, exists: Bool, side: CGFloat) async -> NSImage {
+        let key = "\(path)#\(Int(side))" as NSString
+        if let cached = thumbnails.object(forKey: key) { return cached }
+        let image: NSImage
+        if exists {
+            let request = QLThumbnailGenerator.Request(
+                fileAt: URL(fileURLWithPath: path),
+                size: CGSize(width: side, height: side),
+                scale: 2,
+                representationTypes: .all
+            )
+            if let representation = try? await QLThumbnailGenerator.shared
+                .generateBestRepresentation(for: request) {
+                image = representation.nsImage
+            } else {
+                image = await Task.detached(priority: .utility) {
+                    NSWorkspace.shared.icon(forFile: path)
+                }.value
+            }
+        } else {
+            image = await Task.detached(priority: .utility) {
+                let type = UTType(filenameExtension: (path as NSString).pathExtension) ?? .data
+                return NSWorkspace.shared.icon(for: type)
+            }.value
+        }
+        let cost: Int = {
+            if let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                return max(1, cgImage.width * cgImage.height * 4)
+            }
+            return max(1, Int(side * side * 16))
+        }()
+        thumbnails.setObject(image, forKey: key, cost: cost)
+        return image
+    }
+}
+
+/// Card body for file records: the whole body is the thumbnail (or icon). The type and size
+/// live in the card header and the item count in the footer.
+struct FileRecordPreview: View {
+    var record: ClipboardRecord
+    var summary: FileRecordSummary?
+
+    @Environment(\.isPanelVisible) private var isPanelVisible
+    @State private var thumbnail: NSImage?
+
+    private static let thumbnailSide: CGFloat = 192
+
+    private var resolvedThumbnail: NSImage? {
+        guard isPanelVisible else { return nil }
+        if let thumbnail { return thumbnail }
+        guard let first = record.filePaths.first else { return nil }
+        return FileRecordSupport.cachedThumbnail(for: first, side: Self.thumbnailSide)
+    }
+
+    var body: some View {
+        Group {
+            if let resolvedThumbnail {
+                Image(nsImage: resolvedThumbnail)
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .opacity(summary?.firstExists == false ? 0.45 : 1)
+            } else {
+                Color.clear
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: isPanelVisible ? record.id : nil) {
+            guard isPanelVisible, let first = record.filePaths.first else {
+                if thumbnail != nil { thumbnail = nil }
+                return
+            }
+            if let cached = FileRecordSupport.cachedThumbnail(for: first, side: Self.thumbnailSide) {
+                if thumbnail !== cached { thumbnail = cached }
+                return
+            }
+            let exists = await Task.detached(priority: .utility) {
+                FileRecordSupport.info(at: first).exists
+            }.value
+            guard !Task.isCancelled else { return }
+            let loaded = await FileRecordSupport.thumbnail(
+                for: first,
+                exists: exists,
+                side: Self.thumbnailSide
+            )
+            guard !Task.isCancelled else { return }
+            thumbnail = loaded
+        }
+        .onDisappear {
+            if thumbnail != nil { thumbnail = nil }
+        }
+    }
+}
