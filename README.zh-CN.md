@@ -1,77 +1,82 @@
 <div align="center">
   <img src="Resources/AppIconSource.png" alt="KeyLeap 图标" width="96" height="96" />
   <h1>KeyLeap</h1>
-  <p>
-    <strong>macOS 原生一体化效率套件：剪贴板历史、像素级截图标注与滚动长截图、AI 识别与翻译、自动运镜录屏、边缘贴片 8-bit 像素待办岛、悬浮控制中心与菜单栏监控、屏幕钉图与拼图工作台。</strong><br />
-    基于纯原生 <strong>Swift 6</strong> 构建，适配 <strong>macOS 15.0+</strong>（Apple Silicon 与 Intel 通用架构）及 macOS 26 液态玻璃。零 Electron，默认 100% 本地运行（云端 AI 翻译需手动开启）。
-  </p>
+  <p>从 Mac 菜单栏找回复制过的内容、截取并标注画面，或直接取色、录屏和翻译。</p>
   <p>
     <a href="README.md">English</a> | <strong>简体中文</strong>
   </p>
   <p>
-    <a href="https://github.com/MaydayV/KeyLeap/releases"><img src="https://img.shields.io/badge/macOS-15%2B%20Universal-111827?logo=apple&logoColor=white" alt="macOS 15+ Universal" /></a>
-    <a href="https://github.com/MaydayV/KeyLeap/releases"><img src="https://img.shields.io/github/v/release/MaydayV/KeyLeap?color=007AFF&label=Download" alt="Latest Release" /></a>
+    <a href="https://github.com/MaydayV/KeyLeap/releases/latest"><img src="https://img.shields.io/badge/macOS-15%2B%20Universal-111827?logo=apple&logoColor=white" alt="macOS 15+ Universal" /></a>
+    <a href="https://github.com/MaydayV/KeyLeap/releases/latest"><img src="https://img.shields.io/github/v/release/MaydayV/KeyLeap?color=007AFF&label=Download" alt="Latest Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue" alt="GPLv3 License" /></a>
   </p>
 </div>
 
----
+## 安装
 
-## 界面预览
+[**下载 KeyLeap 最新版**](https://github.com/MaydayV/KeyLeap/releases/latest) · macOS 15 或更高版本 · Apple Silicon 与 Intel
+
+打开 DMG，将 KeyLeap 拖入「应用程序」，从菜单栏打开控制中心。安装包已通过 Developer ID 签名和 Apple 公证。已安装的用户可在「设置 → 通用」检查更新。
+
+## 常用功能
+
+| 功能 | 使用方式 |
+| --- | --- |
+| 剪贴历史 | 按内容或来源应用搜索，收藏常用片段，按顺序粘贴多条记录。 |
+| 截图与贴图 | 框选、吸附窗口或滚动长截图，添加标注和马赛克，将参考图固定在屏幕上。 |
+| 取色与拼图 | 从控制中心直接取色并复制颜色值，或将多张图片拼成一张。 |
+| 录屏 | 录制选定区域，选择系统声音和麦克风，导出 MP4 或 GIF。 |
+| 文字识别与翻译 | 识别截图文字、翻译选中文字或打开悬浮翻译窗。可按需配置 AI 翻译服务。 |
+| 待办与监控 | 在屏幕边缘记录待办，在菜单栏查看 CPU、内存和实时网速。 |
+
+在「设置 → 快捷键」按模块配置按键或查看内置操作。在「储存空间与统计」调整历史保留时长和容量上限。
+
+<details>
+<summary>界面预览（早期版本）</summary>
 
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
       <img src="docs/assets/control-center.png" alt="KeyLeap 悬浮控制中心" width="100%" /><br />
-      <sub><strong>Apple 原生悬浮控制中心</strong><br />高频快捷入口、剪贴板监听与音效开关、CPU / 内存 / 网络 / 磁盘实时监控</sub>
+      <sub><strong>Apple 原生悬浮控制中心</strong></sub>
     </td>
     <td width="50%" align="center" valign="top">
       <img src="docs/assets/todo-edge-dock.png" alt="KeyLeap 边缘贴片待办岛" width="100%" /><br />
-      <sub><strong>屏幕边缘内凹耳待办岛</strong><br />GPU 零唤醒 8-bit 像素呼吸贴边条，悬停丝滑展开、顶部快录与拖放新建待办</sub>
+      <sub><strong>边缘待办面板</strong></sub>
     </td>
   </tr>
   <tr>
     <td colspan="2" align="center" valign="top">
       <img src="docs/assets/settings-storage-stats.png" alt="KeyLeap 设置与 53 周用量热力图" width="100%" /><br />
-      <sub><strong>原生设置与 53 周用量热力图</strong><br />存储配额概览、每日复制/粘贴/截图活跃度热力图与 5 档保留时长滑块</sub>
+      <sub><strong>原生设置与 53 周用量热力图</strong></sub>
     </td>
   </tr>
 </table>
 
-<div align="center">
-  <img src="docs/assets/clipboard-history.png" alt="KeyLeap 剪贴板记录栏" width="100%" /><br />
-  <sub><strong>Paste 风格横向剪贴板记录栏</strong><br />来源品牌色顶栏配大图标、全幅颜色卡、棋盘格全幅图片卡与像素尺寸胶囊、居中搜索与分类切换</sub>
-</div>
+</details>
 
----
+## 版本更新记录
 
-## 核心功能
+| 版本 | 更新内容 |
+| --- | --- |
+| **v1.3.4** | 快捷键按功能模块分类，搜索可直接定位。调整侧栏间距，补齐网络图标并对齐上下行网速。 |
+| **v1.3.3** | 控制中心新增独立取色和复制反馈。简化设置页，将快捷键分类固定在顶部，重新打开设置时窗口居中。 |
+| **v1.3.2** | 修复拖动历史保留滑块时的保存冲突，支持关闭可恢复的错误提示。 |
+| **v1.3.1** | 修正设置切页后的滚动位置和录屏按钮悬停反馈，精简空白页面。 |
+| **v1.3.0** | 更新 macOS 15 和 26 的原生界面，修复 Sparkle 更新签名。 |
+| **v1.2.2** | 修复 macOS 26 侧栏与背景显示问题，改善 Electron 应用的辅助功能兼容性。 |
+| **v1.2.1** | 改进条码识别和相似图片去重，优化历史查询、截图拖动及系统监控采样，修复录屏崩溃。 |
+| **v1.2.0** | 重组设置和快捷键，更新音效反馈、贴图控制和系统监控。 |
+| **v1.1.0** | 新增悬浮翻译窗和功能模块开关，改进截图编号与鼠标操作。 |
+| **v1.0.0** | 首个公开版本，提供剪贴板历史、截图标注、贴图、录屏、拼图、待办和系统监控。 |
 
-- **Paste 风格剪贴板历史与设计软件原生保真**
-  - 底部横向滑动卡片栏：鲜活来源应用品牌顶栏配大图标、全幅色块卡片、无边距透明棋盘格图片预览（含像素尺寸胶囊）、收藏夹与收集模式、顺序粘贴队列与自定义快速操作。
-  - **设计软件原生剪贴板保真**：完整保留 Figma、Sketch、Adobe Illustrator（`AICB` + `PDF`）、Affinity、Office 等应用的多格式原生剪贴板数据，不降级为普通位图，再次粘贴仍可编辑图层与矢量路径。
-- **屏幕边缘贴片待办岛与 8-bit 像素微光**
-  - 支持贴靠屏幕右侧、左侧或顶部刘海区，收起时为零 CPU 唤醒的 CoreAnimation GPU 8-bit 像素呼吸细条，鼠标悬停或按快捷键丝滑展开为内凹耳原生玻璃浮层。
-  - 极简单栏快速录入、优先级与截止日期行内展开、支持拖入文本/网页链接/本地文件一键建待办，以及底部可折叠的「已完成」抽屉。
-- **Apple 原生悬浮控制中心与菜单栏系统监控**
-  - 无箭头磨砂 / 液态玻璃悬浮控制中心，集成高频快捷操作、独立静音/暂停控制及待办/拼图方格。
-  - 支持 CPU、内存、网络上下行速率与磁盘读写/剩余容量监控，可点击展开 Top 进程与本机 IP；菜单栏支持 Retina `@2x` 图标+数值、迷你曲线图与极简模式。
-- **像素级截图、智能吸附透视、AI 识别翻译与滚动长截图**
-  - 支持在 **自定义自由框选** 与 **智能吸附** 间一键切换；开启智能吸附后支持调节 **元素吸附延迟**（`0–1000 ms`）与鼠标滚轮锁定父/子控件层级，以及 **穿透截取被遮挡窗口**（悬停透视预览并截取下层窗口无遮挡实际画面，不打乱系统窗口前后顺序）。
-  - 内置矢量图形、编号印章、马赛克/荧光笔、像素取色放大镜、HDR 色调映射、离线 `VisionKit` OCR、系统离线翻译（支持按需切换 AI 大模型翻译）及 Vision 滚动拼接长截图。
-- **自动运镜录屏、屏幕贴图、拼图与存储统计**
-  - MP4 / GIF 区域录屏（系统声音 + 麦克风混音、点击波纹、按键 HUD、自动平滑运镜）。
-  - 置顶屏幕贴图（缩放、透明度、鼠标穿透与再编辑）、10 套拼图模板、本地二维码工具，并在 **设置 → 存储与统计** 中提供 **53 周每日用量热力图**。
-
-## 下载与本地构建
-
-前往 [**GitHub Releases**](https://github.com/MaydayV/KeyLeap/releases) 下载经 Developer ID 签名与 Apple 公证的 Universal `.dmg` 安装包。
+## 本地构建
 
 ```bash
 # 运行核心行为测试
 swift run KeyLeapCoreBehaviorTests
 
-# 编译正式版二进制
+# 编译调试版应用
 swift build --product KeyLeap
 
 # 本地无证书打包开发用 .app
